@@ -1,0 +1,106 @@
+h1. NAME
+
+*jobman* - Job and queue manager daemon for the Linux batch job subsystem.
+
+h1. DESCRIPTION
+
+*jobman* is the daemon that runs the Linux batch job subsystem. It is normally started by the operating system at boot time. Its usual location is @/usr/bin/jobman@ .
+
+h1. OVERVIEW
+
+When launched, *jobman* operates as the queues manager, watching all the defined queues on the system for new/changed/removed queues. As queues come and go, it starts or stops a specific job manager for that queue.
+
+The *jobman* is normally run as a root service on your system.
+
+For each active job queue, it forks an instance of itself to manage just that particular queue. Thus if you have N queues defined, you'll have N+1 instances of *jobman* running on your system. To make it easy to identify, the primary instance has the process name of just "jobman"; each queue-specific process is named "jobman" plus the queue name, for example "jobman abc".
+
+h1. SIGNALS
+
+Send a SIGHUP to a *jobman* daemon to cause it to immediately rescan queues and/or jobs.
+
+Send a SIGTERM to a *jobman* for a clean shutdown.
+
+h1. JOB CONTEXT
+
+Each job that *jobman* starts is run in its own process. The uid and gid of the process is set to the uid and gid of the job's submitter (it actually takes it from the uid and gid of the job file, which normally is that of the job's submitter).
+
+The process's "nice" value is adjusted according to the job's priority; a priority 1 job is set to niceness 1, and priority 9 is set to niceness 9. No job runs with a nice of zero, so they all run lower than interactive jobs. This is a 'batch' subsystem, after all!
+
+Every job's process has a bunch of information passed to it in its environment. The following environment variables are set:
+
+- JOB_FILE := The full path to the job file that represents this job.
+- JOB_ID := The unique Job Identifier (an integer) for this job.
+- JOB_MASTER_ID := If this job was created as part of a grouop job submission, this is the Job ID of the parent job that we were split from. If blank, we are a single job.
+- JOB_PRIORITY := the integer priority of this job -- 1 (best) thru 9 (last).
+- JOB_QUEUE := The name of the job queue that is running this job.
+- JOB_RUN_AT := The ISO 8601 formatted time when this job was scheduled to run. On a lightly loaded system, this often is the process creation time, but on a busy system the job may not get to run at the exact time it was scheduled.
+- JOB_STATE := The current state of this job - it will always be "run" when you see it here... duh! But it's provided for consistency anyway. FYI, the other states are hold, pend, tied, and done.
+- JOB_SUBMITTER := The identity of the job's submitter. Often this is the username, and would be the same as the USER environment variable. But if a job comes in thru an alternate means, such as a REST API, this would be the real submitter's identity, while USER would be the common account the job came through.
+- JOB_SUBSTATUS := The most recent substatus line of text issued by the job when it last ran. Substatus lines are normal output written to stdout, that begin with "## " (two hash's and a space). The text following this prefix is the substatus. It's often used to maintain job context across multiple tries, such as the name of the last successful step in a multi-step operation.
+- JOB_TRY_COUNT := The attempt number for running this job. The first time it runs this will be 1, then 2, 3, 4, ...
+- JOB_TRY_LIMIT := The limit to the number of "tries" to run the job. It's typically a value like 10 or 100, but this is configurable and can be specified for each individual jobs. A useful point is that when @JOB_TRY_COUNT@ equals @JOB_TRY_LIMIT@, then this is the last try for the job. Your job script may want to do something special on this last attempt, if whatever it wants to do doesn't work.
+- JOB_TYPE := The job "type" name; blank if a command was given, else the pre-defined job type specified when the job was created.
+
+*jobman* also sets the following based on the UID of the submitter:
+
+- HOME := The submitter's home directory, else /tmp if it cannot be found.
+- PWD := Set to the same as @HOME@.
+- SHELL := The submitter's default login shell, else blank ("") if it cannot be found.
+- USER := The submitter's user name, else blank ("") if it cannot be found.
+
+Additionally, some environment variables are inherited from the *jobman* daemon process, such as TERM, PATH, and LANG. Do not count on PATH being always what you want -- your script should set PATH appropriately.
+
+h1. EXIT STATUS
+
+Or, how to make a job give up or retry. When a job try completes, the job manager looks at both the signal status and the exit status of the process.
+
+If there was no terminating signal and the exit status is zero (0), then the job is considered to have completed successfully. It is moved to the 'done' state. Note that just being in the 'done' state does not indicate success, it just indicates completion.
+
+If the job has no terminating signal and the exit status is EAGAIN or EWOULDBLOCK (both are 11); or if the terminating signal is SIGCONT; and the job try count is less than the job limit, then the job will be re-queued for another try. Its state will be reset to 'pend' (pending) with a run-time set for T minutes later. 'T' is currently equal to the try count -- so the first retry waits 1 minute, the second retry waits 2 mintes, and so on -- but this algorithm may change.
+
+If there was no terminating signal, and the exit status is EINPROGRESS (115), the job is flagged as "going remote" and will transition to the 'tied' status. It is then the responsibility of the remote job to supply status, output, and state updates to the job manager so that this local tied job will eventually come out of tied state. If timely updates are not supplied, then the job will be failed and moved to the done state.
+
+All other conditions cause the job to complete with a failed status. The job is moved into the 'done' state.
+
+h1. JOB STATES
+
+A job may be in only one of several states at any moment. These states are:
+
+- hold := The job is intentionally held, due to a manual action, so that it is not eligible to run.
+Geeky side note: New jobs are "born" into the hold state, then moved to pend moments later. This prevents a race condition between mkjob and jobman -- it allows the job file time to be created and populated, then locked, before it's made eligible for the job manager. Otherwise the job manager might grab an empty or partially populated job file.
+- pend := The job is pending -- eligible to run -- but waiting for an available slot or waiting for its run time to come up.
+- run := The job is running, or should be running, on a participating system.
+If a job is found in run state but there is no process for that job, then either it is running on another node if you're using shared queues; or the job manager on your system was killed. Either way, don't worry: the job should be rescheduled appropriately when the job manager is restarted on your system, or for shared queues the other system's job manager(s) will notice the orphaned job within a minute or so and reschedule it to run on their nodes.
+- tied := The job is tied to another (set of) job(s). Group jobs and remote jobs will show tied states; the parent of a group job will enter the tied state while it's children jobs are incomplete, and a local job that dispatches itself remotely will enter the tied state while the remote job is not yet done.
+- done := The terminal state for all jobs. When a job completes -- either successfully or failed -- it ends up in this state. Look at the final termination signal and exit status of the job to determine success or failure.
+- kill -- NOT a state! := Although it looks like a state, because its subdirectory sits alongside the state-named subdirectories for a queue, there is no 'kill' state. This subdirectory is used to hold kill-orders for jobs that must be terminated by the job manager. See, that's what ye get for peeking into my inners!
+
+h1. KILL ORDERS
+
+TBS... Or, how to assasinate a job.
+
+<pre>
+  touch $killdir/$jobid
+</pre>
+
+You must own the job, blah blah... ***TODO***
+
+h1. SEE ALSO
+
+job(7), lsjobq(8), edjobq(5), mkjobq(8), rmjobq(8), mkjob(8), lsjob(8), edjob(8), rmjob(8)
+
+h1. BUGS
+
+Use the issue tracker at https://github.com/spook/job . Don't be shy; check what's already reported and if you have a new bug, please let me know!
+
+h1. COPYRIGHT
+
+Copyright 2014-2016 by Uncle Spook (spook(at)MisfitMountain.org)
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with the License. You may obtain a copy of the License at
+
+<pre>
+    http://www.apache.org/licenses/LICENSE-2.0
+</pre>
+
+Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language governing permissions and limitations under the License.
