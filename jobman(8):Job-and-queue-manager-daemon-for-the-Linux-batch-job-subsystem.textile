@@ -2,9 +2,28 @@ h1. NAME
 
 *jobman* - Job and queue manager daemon for the Linux batch job subsystem.
 
+h1. SYNOPSIS
+
+/usr/bin/jobman _options_
+
 h1. DESCRIPTION
 
 *jobman* is the daemon that runs the Linux batch job subsystem. It is normally started by the operating system at boot time. Its usual location is @/usr/bin/jobman@ .
+
+h1. OPTIONS
+
+The default option values are sufficient for most installations, so it is typical to run *jobman* with no options. Mandatory arguments to long options are mandatory for short options too.
+
+- -D, --nodaemonize := Run immediate; do not become a daemon
+- -h, --help := Show this help message and exit.
+- -l, --log-level LEVEL := Set the internal log level; used for debugging. Levels are (in order) fatal, error, warn, info, verbose, debug, verbosedebug, always, and silent. Using the @--verbose@ option is equivalent to @--log-level verbose@ .
+- -L, --no-locks := Do not use job file locking. ***NYI: Not Yet Implemented***
+- -q, --queue QUEUE_NAME := Run as the job manager for the queue QUEUE_NAME. Without this option, run as the overall job queue manager.
+- -r, --run-limit := When used with --queue, set the maximum number of concurrent jobs that can execute in the queue; this overrides the per-queue default and the system-wide default.
+- -R, --root-dir DIR := Root directory of filesystem, default is /. Queues will be placed under var/spool/job starting at this root. If you need an entirely different location for the job queues, consider softlinking to this location. This option mostly used for testing.
+- -s, --sleep SECS := Set the sleep time -- the polling time -- to SECS seconds. Shorter invervals check your queues more often but consume more system resources, and values less than about 5 seconds are ineffective anyway as the job manager will be spinning constantly (you don't want that). Typical values are in the 30 to 120 second range. This overrides the per-queue default and the system-wide default.
+- -T, --test-time SECS := For testing only. Run the job manager but exit after SECS secs. Normally the job manager runs forever, or until signalled to terminate (see "SIGNALS" below).
+- -v, --verbose := Show more output.
 
 h1. OVERVIEW
 
@@ -87,7 +106,7 @@ You must own the job, blah blah... ***TODO***
 
 h1. SEE ALSO
 
-job(7), lsjobq(8), edjobq(5), mkjobq(8), rmjobq(8), mkjob(8), lsjob(8), edjob(8), rmjob(8)
+job(7), lsjobq(8), edjobq(5), mkjobq(8), rmjobq(8), catjob(8), mkjob(8), lsjob(8), edjob(8), rmjob(8)
 
 h1. BUGS
 
@@ -104,3 +123,4 @@ Licensed under the Apache License, Version 2.0 (the "License"); you may not use 
 </pre>
 
 Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language governing permissions and limitations under the License.
+
