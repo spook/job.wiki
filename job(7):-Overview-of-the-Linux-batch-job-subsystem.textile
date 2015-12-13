@@ -23,10 +23,10 @@ To see what queues you have, use @lsjobq@:
 You may submit jobs to a queue. The job can be any exeutable thing; single commands or scripts are typical. Try this:
 
 <pre>
-  mkjob -n env
+  mkjob -n cat /proc/stat
 </pre>
 
-The above runs the @env@ command to print out the environment. The -n says to notify you in your terminal windows when the job starts, stops, etc. Use -q to submit jobs to a different queue. Use -h to get usage help for other options.
+The above runs the @cat /proc/stat@ command to print out processor status. The -n says to notify you in your terminal windows when the job starts, stops, etc. Use -q to submit jobs to a different queue. Use -h to get usage help for other options.
 
 To see the job(s) on your system, use @lsjob@:
 
@@ -39,25 +39,13 @@ The -a says to show all jobs. Otherwise it will only show your jobs in the defau
 To see the output of the job -- what it wrote to stdout -- use @catjob@:
 
 <pre>
-  *** TODO: catjob is not yet implemented.
-  *** Instead, just dump the contents of the job file.
-  *** File the jobfile name using lsjob -av
-  *** Then view the file
- 
-  # lsjob -av
-  . . .
-  Job ID:    40
-  Queue:     batch
-  State:     done
-  Priority:  5
-  Run Time:  2014-12-27 14:34:23
-  Submitter: spook
-  Job File:  /var/spool/job/batch/done/t1449783263.p5.j0000040.spook
-  Command:   env
-  Job Type:  
-  Tries:     1/100
- 
-  # cat /var/spool/job/batch/done/t1449783263.p5.j0000040.spook
+  # catjob 40
+  cpu0 60715199 57631 8112509 214997144 1761681 1814 156940 0 0 0
+  cpu1 61237789 41764 8848041 212885180 1651000 19149 13684 0 0 0
+  intr 3529589445 1206647528 3 0 0 4 0 0 1 1 0 0 0 4 0 0 0 818 147012408
+     .
+     .
+     .
 </pre>
 
 h1. OVERVIEW
@@ -122,7 +110,7 @@ Neither of these support the concept of restartable jobs that must be resiliant 
 
 h2. *job*'s History
 
-The original inspiration for *job* was the VMS (er, ..."OpenVMS") batch system; especially how it works in VMS clusters. Restartable jobs were easy to implement within VMS, and per-job context easily maintained across invocations via the VMS batch job "parameters".
+The original inspiration for *job* was the VMS (er, ..."OpenVMS") batch system; especially how it works in VMS clusters. Restartable jobs were easy to implement within VMS, and per-job context was easily maintained across invocations via the VMS batch job "parameters".
 
 *job* was originally written as a wrapper around @at@, with a mild attempt to mimic _some_ of the VMS batch queue capabilities, but using @at@ soon ran into too many limitations and required too many hacks to make it acceptable for use. Thus, *job* was born as a separate implementation.
 
@@ -136,7 +124,12 @@ h3. Commands to manage jobs
 
 This package contains commands to manage your jobs:
 
-- mkjob: create and submit jobs := - lsjob: list jobs := - catjob: show a job's output := - edjob: edit job attributes := - rmjob: remove, delete, or cancel jobs := 
+- mkjob := create and submit jobs
+- lsjob := list jobs
+- catjob := show a job's output
+- edjob := edit job attributes
+- rmjob := remove, delete, or cancel jobs
+
 h3. Any user may submit a job
 
 Any system user, with access to the queue (see "Restricted Queues" feature), may submit a job to a batch queue.
@@ -245,7 +238,11 @@ h3. Commands to manage job queues
 
 This package contains commands to manage your job queues:
 
-- mkjobq: create a queue := - lsjobq: list queues and queue attributes := - edjobq: edit queue attributes := - rmjobq: remove a queue and its jobs := 
+- mkjobq := create a queue
+- lsjobq := list queues and queue attributes
+- edjobq := edit queue attributes
+- rmjobq := remove a queue and its jobs
+
 h3. Queue Name and Description
 
 Queues have a simple identifying name, such as "batch" or "financials". An optional description may also be given for the queue; this is a sentence or so of additional detail.
@@ -300,7 +297,7 @@ Each job file contains attributes about the job, as well as output collected fro
 
 h1. SEE ALSO
 
-lsjobq(8), edjobq(5), mkjobq(8), rmjobq(8), mkjob(8), lsjob(8), edjob(8), rmjob(8), jobman(8)
+job.conf(5), lsjobq(8), edjobq(5), mkjobq(8), rmjobq(8), catjob(8), edjob(8), mkjob(8), lsjob(8), rmjob(8), jobman(8)
 
 h1. BUGS
 
