@@ -1,0 +1,56 @@
+h1. NAME
+
+mkjob - Make job: Create and submit a batch job
+
+h1. SYNOPSIS
+
+mkjob _options_ command [arguments...]
+
+h1. DESCRIPTION
+
+*mkjob* submits a new job to a batch queue. Use --queue to specify the queue; otherwise the default queue is used. Without --type, the first argument is required and interpreted as the command to execute, any additional arguments are passed to that command. With --type, arguments are optional and passed as-is. Job types must be defined in the queue's configuration before they can be used.
+
+h1. OPTIONS
+
+Mandatory arguments to long options are mandatory for short options too.
+
+- -a, --at-time TIME := Schedule the job to run at this time (or as soon as possible thereafter, depending on the current job load). The default is the current time; which means the job will run in th next minute or so.
+- -g, --group LIST := Indicates this is a group job, and supplies the list of stations (or accounts, or node names -- whatever) that the group will iterate over.
+A group job is a convienent way to submit multiple jobs that are nearly identical, except for one value (the thing provided by LIST). Example "things" are node names, customer account number, and station IDs. The job manager will create a child-job for each item in the LIST, but it also keeps the original job so it can manage them as a whole as well. Status of the original group job will reflect the aggregate status of all the child jobs; the group job is not considered complete until all its child jobs are complete.
+The items in LIST must be simple identifiers consisting of letters, digits, dashes, underscores, and dots -- no whitespace is allowed. Delimit each item with a comma. For example: @104-A,302-Jt,933-5.3-QvvY@
+- -h, --help := Show this help message and exit.
+- -i, --affinity AFF := Set processor affinity. (***NYI*** Not yet implemented)
+- -l, --log-level LEVEL := Set the internal log level; used for debugging. Levels are (in order) fatal, error, warn, info, verbose, debug, verbosedebug, always, and silent. Using the @--verbose@ option is equivalent to @--log-level verbose@ .
+- -n, --notify := Notify the user who submitted the job of significant events for the job. Notifications are sent to their logged-in tty or pty device as simple text messages. Significant events are job start, job completion, job retry, group job split to child jobs, etc.
+- -p, --priority PRIO := Set the scheduling priority for the batch job. Priority 1 is best, 9 is the worst, and 5 is the default (but the queue can have its own default priority).
+- -q, --queue QNAME := Specifies the queue to submit into. If omitted, the system default queue will be used.
+- -#, --try-limit LIMIT := Specify the try limit for the job; a job that needs to retry will run no more than this many times. The default is 100 attempts, but this default can be changed system-wide and on a per-queue basis.
+- -R, --root-dir DIR := Root directory of filesystem, default is /. Queues will be placed under var/spool/job starting at this root. If you need an entirely different location for the job queues, consider softlinking to this location. This option mostly used for testing.
+- -s, --station-id SID := If a child job or a tied job, this is the station ID for it (or "whatever" meaning you give to this identifier; see --group). Ignored for single or parent jobs.
+- -t, --type TEMPLATE := Use the pre-defined command TEMPLATE for the job. When --type is given, the arguments to @mkjob@ are all considered to be parameters to the TEMPLATE, and not a command. The actual command is defined by the template.
+- -u, --submitter ID := Submitter for the job, defaults to this user's username. If the job is submitted on-behalf of a remote user, such as via a REST API, this specifies the true identity of the submitter: often the X.509 CN or their email address.
+- -v, --verbose := Show more output.
+
+h1. EXAMPLES
+
+***TODO***
+
+h1. SEE ALSO
+
+job(7), job.conf(5), edjobq(5), lsjobq(8), mkjobq(8), rmjobq(8), catjob(8), edjob(8), lsjob(8), rmjob(8), jobman(8)
+
+h1. BUGS
+
+Use the issue tracker at https://github.com/spook/job . Don't be shy; check what's already reported and if you have a new bug, please let me know!
+
+h1. COPYRIGHT
+
+Copyright 2014-2016 by Uncle Spook (spook(at)MisfitMountain.org)
+
+Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with the License. You may obtain a copy of the License at
+
+<pre>
+    http://www.apache.org/licenses/LICENSE-2.0
+</pre>
+
+Unless required by applicable law or agreed to in writing, software distributed under the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for the specific language governing permissions and limitations under the License.
