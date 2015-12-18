@@ -1,4 +1,4 @@
-# Welcome to "job":<br/>The Linux batch subsystem
+# Welcome to "job":<br/>the Linux Batch Subsystem
 
 > **DRAFT** -- Not even close to ready!  2015-12-18
 
